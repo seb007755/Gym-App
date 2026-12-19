@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   addBodyFatEntry,
+  addDirectBodyFatEntry,
   computePhaseBands,
   db,
   getSettings,
@@ -9,7 +10,7 @@ import {
   upsertWeightEntry,
 } from '../db'
 import { CALIPER_SITES } from '../lib/bodyFat'
-import type { BodyPhase, CaliperMethod } from '../types'
+import type { BodyFatMethod, BodyPhase } from '../types'
 import { TopBar, Sheet } from '../components/ui'
 import { LineChart, Legend, type ChartBand } from '../components/charts'
 import { formatDate, dateInputValue, parseDateInput } from '../lib/format'
@@ -48,9 +49,10 @@ export default function HealthPage() {
   const [weightVal, setWeightVal] = useState('')
 
   const [bfOpen, setBfOpen] = useState(false)
-  const [bfMethod, setBfMethod] = useState<CaliperMethod>('3-punkt')
+  const [bfMethod, setBfMethod] = useState<BodyFatMethod>('3-punkt')
   const [bfDate, setBfDate] = useState(() => dateInputValue(Date.now()))
   const [bfSites, setBfSites] = useState<Record<string, string>>({})
+  const [bfDirect, setBfDirect] = useState('')
   const [bfError, setBfError] = useState<string | null>(null)
 
   const sex = settings?.sex
@@ -95,11 +97,22 @@ export default function HealthPage() {
   function openBodyFat() {
     setBfDate(dateInputValue(Date.now()))
     setBfSites({})
+    setBfDirect('')
     setBfError(null)
     setBfOpen(true)
   }
 
   async function submitBodyFat() {
+    if (bfMethod === 'direkt') {
+      const pct = parseFloat(bfDirect.replace(',', '.'))
+      if (!pct || pct <= 0 || pct >= 70) {
+        setBfError('Bitte einen Körperfett-Wert zwischen 1 und 70 % eintragen.')
+        return
+      }
+      await addDirectBodyFatEntry(parseDateInput(bfDate), pct)
+      setBfOpen(false)
+      return
+    }
     if (!sex) return
     const keys = CALIPER_SITES[bfMethod][sex]
     const sites: Record<string, number> = {}
@@ -185,11 +198,10 @@ export default function HealthPage() {
         {/* Koerperfett */}
         <section className="card">
           <div className="mb-1 flex items-center gap-2">
-            <h2 className="flex-1 font-bold">Körperfett (Caliper)</h2>
+            <h2 className="flex-1 font-bold">Körperfett</h2>
             <button
               className="btn-ghost btn-sm h-9 w-9 rounded-full p-0"
               onClick={openBodyFat}
-              disabled={!profileComplete}
               aria-label="Messung hinzufügen"
             >
               <PlusIcon className="h-4 w-4" />
@@ -197,7 +209,7 @@ export default function HealthPage() {
           </div>
           {!profileComplete ? (
             <p className="text-xs text-warn">
-              Erst Geschlecht + Geburtsdatum in den Einstellungen eintragen.
+              Für Caliper-Messungen erst Geschlecht + Geburtsdatum in den Einstellungen eintragen.
             </p>
           ) : null}
           {bodyFatSeries[0].points.length > 0 ? (
@@ -211,7 +223,7 @@ export default function HealthPage() {
                     <li key={e.id} className="flex justify-between text-sm text-muted">
                       <span>{formatDate(e.date)}</span>
                       <span className="text-ink">
-                        {e.bodyFatPercent}% ({e.method})
+                        {e.bodyFatPercent}% ({e.method === 'direkt' ? 'Waage' : e.method})
                       </span>
                     </li>
                   ))}
@@ -237,6 +249,12 @@ export default function HealthPage() {
           >
             7-Punkt
           </button>
+          <button
+            className={'chip flex-1 justify-center ' + (bfMethod === 'direkt' ? 'chip-active' : '')}
+            onClick={() => setBfMethod('direkt')}
+          >
+            Direkt
+          </button>
         </div>
         <label className="label">Datum</label>
         <input
@@ -245,7 +263,22 @@ export default function HealthPage() {
           value={bfDate}
           onChange={(e) => setBfDate(e.target.value)}
         />
-        {sex ? (
+        {bfMethod === 'direkt' ? (
+          <div>
+            <label className="label">Körperfett (%) laut Waage</label>
+            <input
+              className="input text-center"
+              type="number"
+              inputMode="decimal"
+              value={bfDirect}
+              onChange={(e) => setBfDirect(e.target.value)}
+            />
+          </div>
+        ) : !profileComplete ? (
+          <p className="text-sm text-warn">
+            Für 3-/7-Punkt erst Geschlecht + Geburtsdatum in den Einstellungen eintragen.
+          </p>
+        ) : sex ? (
           <div className="space-y-2">
             {CALIPER_SITES[bfMethod][sex].map((k) => (
               <div key={k}>
@@ -267,7 +300,7 @@ export default function HealthPage() {
             Abbrechen
           </button>
           <button className="btn-primary" onClick={submitBodyFat}>
-            Berechnen &amp; speichern
+            {bfMethod === 'direkt' ? 'Speichern' : 'Berechnen & speichern'}
           </button>
         </div>
       </Sheet>

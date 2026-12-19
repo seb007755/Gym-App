@@ -956,6 +956,22 @@ export async function addBodyFatEntry(
   return entry
 }
 
+// Direkt eingegebener Wert (z.B. Analysewaage): braucht kein Profil, keine Formel.
+export async function addDirectBodyFatEntry(
+  date: number,
+  bodyFatPercent: number,
+): Promise<BodyFatEntry> {
+  const entry: BodyFatEntry = {
+    id: uid(),
+    date: dayStart(date),
+    method: 'direkt',
+    sites: {},
+    bodyFatPercent: Math.round(bodyFatPercent * 10) / 10,
+  }
+  await db.bodyFatEntries.put(entry)
+  return entry
+}
+
 export interface PhaseBand {
   start: number
   end: number

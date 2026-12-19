@@ -185,11 +185,14 @@ export interface PhaseChange {
 }
 
 export type CaliperMethod = '3-punkt' | '7-punkt'
+// 'direkt' = Wert direkt eingegeben (z.B. von einer Analysewaage), keine Berechnung.
+export type BodyFatMethod = CaliperMethod | 'direkt'
 export interface BodyFatEntry {
   id: string
   date: number
-  method: CaliperMethod
-  // mm-Werte je Messstelle, nur die fuer Methode+Geschlecht relevanten befuellt.
+  method: BodyFatMethod
+  // mm-Werte je Messstelle, nur die fuer Methode+Geschlecht relevanten befuellt
+  // (bei 'direkt' leer).
   sites: {
     chest?: number
     abdomen?: number
